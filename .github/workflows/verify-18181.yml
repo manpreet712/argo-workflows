@@ -1,85 +1,48 @@
-name: Verify Argo step and task names
+name: Verify Argo PR tree and sign-offs
 on:
   push:
     branches: [ci-18181]
 permissions:
   contents: read
 jobs:
-  verify:
+  compare:
     if: github.repository == 'manpreet712/argo-workflows' && github.actor == 'manpreet712'
     runs-on: ubuntu-26.04
-    timeout-minutes: 65
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [pre-commit]
-    env:
-      KUBECONFIG: /dev/null
-      GOTOOLCHAIN: auto
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          persist-credentials: false
           sparse-checkout: .github/workflows
-      - name: Verify the reviewed input
-        run: |
-          cp .github/workflows/argo-18181.patch "$RUNNER_TEMP/argo-18181.patch"
-          cd "$RUNNER_TEMP"
-          echo 'fe32e9c35f87dec5ab1745b89d2d93c934fa316b3ac0146b3867ec0200a05869  argo-18181.patch' | sha256sum -c -
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d2fb586dea82b65a6c475830cd6237b6eb7a47ed
-          persist-credentials: false
           path: source
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: source/go.mod
-          cache: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        if: matrix.target == 'pre-commit'
-        with:
-          node-version: '26'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        if: matrix.target == 'pre-commit'
-        with:
-          python-version: '3.15'
-      - name: Apply the reviewed patch and check the diff
+          ref: 33a9433c56ec90c90a8e26e4effa3433c632a3cb
+          fetch-depth: 11
+          persist-credentials: false
+      - name: Compare the ten signed-off commits with the exact CI patch
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = d2fb586dea82b65a6c475830cd6237b6eb7a47ed
-          git apply --index "$RUNNER_TEMP/argo-18181.patch"
-          git diff --cached --check
-          git diff --cached --stat
-          test "$(git diff --cached --name-only | wc -l)" -eq 16
-          git write-tree > "$RUNNER_TEMP/expected-tree"
-          mkdir -p "$(go env GOPATH)/src/github.com/argoproj"
-          ln -s "$PWD" "$(go env GOPATH)/src/github.com/argoproj/argo-workflows"
-          df -h .
-          go version
-      - name: Install the protobuf compiler used by Argo CI
-        if: matrix.target == 'pre-commit'
-        working-directory: source
-        run: |
-          docker version
-          kubectl version --client
-          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v3.19.4/protoc-3.19.4-linux-x86_64.zip -o "$RUNNER_TEMP/protoc.zip"
-          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
-          sudo install -m 0755 "$RUNNER_TEMP/protoc/bin/protoc" /usr/local/bin/protoc
-          (cd "$RUNNER_TEMP/protoc/include" && find google -type f -name '*.proto' -exec sudo install -D -m 0644 '{}' '/usr/local/include/{}' \;)
-          test -r /usr/local/include/google/protobuf/descriptor.proto
-          test -x /usr/local/include/google
-          protoc --version
-      - name: Run Argo pre-commit including codegen, lint and docs
-        if: matrix.target == 'pre-commit'
-        working-directory: source
-        run: |
-          sh hack/retry-download.sh go mod download
-          make pre-commit -B STATIC_FILES=false
-      - name: Check for changes to the reviewed files
-        if: always()
-        working-directory: source
-        run: |
-          df -h .
-          test "$(git write-tree)" = "$(cat "$RUNNER_TEMP/expected-tree")"
-          git diff --stat
-          git diff --exit-code --no-ext-diff
+          set -euo pipefail
+          base=d2fb586dea82b65a6c475830cd6237b6eb7a47ed
+          target=33a9433c56ec90c90a8e26e4effa3433c632a3cb
+          patch=../.github/workflows/argo-18181.patch
+          echo "fe32e9c35f87dec5ab1745b89d2d93c934fa316b3ac0146b3867ec0200a05869  $patch" | sha256sum -c -
+          test "$(git rev-parse HEAD)" = "$target"
+          test "$(git rev-parse HEAD~10)" = "$base"
+          test "$(git rev-list --count "$base..$target")" -eq 10
+          for c in $(git rev-list "$base..$target"); do
+            git log -1 --format='%h %s' "$c"
+            git log -1 --format=%B "$c" | grep -Eiq '^Signed-off-by: .+ <41165029\+manpreet712@users\.noreply\.github\.com>$'
+          done
+          git diff --check "$base" "$target"
+          git diff --stat "$base" "$target"
+          git read-tree "$base"
+          git apply --cached "$patch"
+          expected=$(git write-tree)
+          actual=$(git rev-parse "$target^{tree}")
+          echo "Expected tree $expected"
+          echo "Actual tree   $actual"
+          git diff --stat "$expected" "$actual"
+          test "$expected" = "$actual"
+          echo "All ten sign-offs verified. The contribution exactly matches the patch from the successful unit and pre-commit jobs."
