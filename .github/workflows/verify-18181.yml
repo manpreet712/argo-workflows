@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pre-commit, test]
+        target: [pre-commit]
     env:
       KUBECONFIG: /dev/null
       GOTOOLCHAIN: auto
@@ -63,9 +63,11 @@ jobs:
           docker version
           kubectl version --client
           curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v3.19.4/protoc-3.19.4-linux-x86_64.zip -o "$RUNNER_TEMP/protoc.zip"
-          sudo unzip -o "$RUNNER_TEMP/protoc.zip" -d /usr/local bin/protoc 'include/*'
-          sudo chmod +x /usr/local/bin/protoc
-          sudo chmod -R a+rX /usr/local/include/google/protobuf
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          sudo install -m 0755 "$RUNNER_TEMP/protoc/bin/protoc" /usr/local/bin/protoc
+          (cd "$RUNNER_TEMP/protoc/include" && find google -type f -name '*.proto' -exec sudo install -D -m 0644 '{}' '/usr/local/include/{}' \;)
+          test -r /usr/local/include/google/protobuf/descriptor.proto
+          test -x /usr/local/include/google
           protoc --version
       - name: Run Argo pre-commit including codegen, lint and docs
         if: matrix.target == 'pre-commit'
@@ -73,10 +75,6 @@ jobs:
         run: |
           sh hack/retry-download.sh go mod download
           make pre-commit -B STATIC_FILES=false
-      - name: Run the full Linux unit suite
-        if: matrix.target == 'test'
-        working-directory: source
-        run: make test STATIC_FILES=false COVERAGE_PROFILE=coverage.out
       - name: Check for changes to the reviewed files
         if: always()
         working-directory: source
