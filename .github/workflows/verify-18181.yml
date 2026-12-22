@@ -1,0 +1,87 @@
+name: Verify Argo step and task names
+on:
+  push:
+    branches: [ci-18181]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'manpreet712/argo-workflows' && github.actor == 'manpreet712'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [pre-commit, test]
+    env:
+      KUBECONFIG: /dev/null
+      GOTOOLCHAIN: auto
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - name: Verify the reviewed input
+        run: |
+          cp .github/workflows/argo-18181.patch "$RUNNER_TEMP/argo-18181.patch"
+          cd "$RUNNER_TEMP"
+          echo 'fe32e9c35f87dec5ab1745b89d2d93c934fa316b3ac0146b3867ec0200a05869  argo-18181.patch' | sha256sum -c -
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d2fb586dea82b65a6c475830cd6237b6eb7a47ed
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: matrix.target == 'pre-commit'
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        if: matrix.target == 'pre-commit'
+        with:
+          python-version: '3.15'
+      - name: Apply the reviewed patch and check the diff
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = d2fb586dea82b65a6c475830cd6237b6eb7a47ed
+          git apply --index "$RUNNER_TEMP/argo-18181.patch"
+          git diff --cached --check
+          git diff --cached --stat
+          test "$(git diff --cached --name-only | wc -l)" -eq 16
+          git write-tree > "$RUNNER_TEMP/expected-tree"
+          mkdir -p "$(go env GOPATH)/src/github.com/argoproj"
+          ln -s "$PWD" "$(go env GOPATH)/src/github.com/argoproj/argo-workflows"
+          df -h .
+          go version
+      - name: Install the protobuf compiler used by Argo CI
+        if: matrix.target == 'pre-commit'
+        working-directory: source
+        run: |
+          docker version
+          kubectl version --client
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v3.19.4/protoc-3.19.4-linux-x86_64.zip -o "$RUNNER_TEMP/protoc.zip"
+          sudo unzip -o "$RUNNER_TEMP/protoc.zip" -d /usr/local bin/protoc 'include/*'
+          sudo chmod +x /usr/local/bin/protoc
+          sudo chmod -R a+rX /usr/local/include/google/protobuf
+          protoc --version
+      - name: Run Argo pre-commit including codegen, lint and docs
+        if: matrix.target == 'pre-commit'
+        working-directory: source
+        run: |
+          sh hack/retry-download.sh go mod download
+          make pre-commit -B STATIC_FILES=false
+      - name: Run the full Linux unit suite
+        if: matrix.target == 'test'
+        working-directory: source
+        run: make test STATIC_FILES=false COVERAGE_PROFILE=coverage.out
+      - name: Check for changes to the reviewed files
+        if: always()
+        working-directory: source
+        run: |
+          df -h .
+          test "$(git write-tree)" = "$(cat "$RUNNER_TEMP/expected-tree")"
+          git diff --stat
+          git diff --exit-code --no-ext-diff

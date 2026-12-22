@@ -1,0 +1,1040 @@
+diff --git a/docs/executor_swagger.md b/docs/executor_swagger.md
+index a546ad6..b873b15 100644
+--- a/docs/executor_swagger.md
++++ b/docs/executor_swagger.md
+@@ -1130,7 +1130,7 @@ Note: CEL validation cannot check withItems (Schemaless) or inline (PreserveUnkn
+ | depends | string| `string` |  | | Depends are name of other targets which this depends on |  |
+ | hooks | [LifecycleHooks](#lifecycle-hooks)| `LifecycleHooks` |  | |  |  |
+ | inline | [Template](#template)| `Template` |  | |  |  |
+-| name | string| `string` |  | | Name is the name of the target </br>*Maximum length: 128; Validation regex: `^[a-zA-Z0-9][-a-zA-Z0-9]*$`.*|  |
++| name | string| `string` |  | | Name is the name of the target </br>*Maximum length: 128; Validation regex: `^([a-zA-Z0-9]`&#124;`\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]`&#124;`\{\{\s*[^{}\s][^{}]*\}\})*$`.*|  |
+ | onExit | string| `string` |  | | OnExit is a template reference which is invoked at the end of the</br>template, irrespective of the success, failure, or error of the</br>primary template.</br>Deprecated: Use Hooks[exit].Template instead. |  |
+ | template | string| `string` |  | | Name of template to execute |  |
+ | templateRef | [TemplateRef](#template-ref)| `TemplateRef` |  | |  |  |
+diff --git a/hack/docs/clean_swagger_md.py b/hack/docs/clean_swagger_md.py
+index 85aee28..c467129 100644
+--- a/hack/docs/clean_swagger_md.py
++++ b/hack/docs/clean_swagger_md.py
+@@ -124,7 +124,9 @@ def build_validation_section(annotations):
+             parts.append(f"{label}: {annotations[key]}")
+ 
+     if annotations.get('pattern'):
+-        parts.append(f"Validation regex: `{annotations['pattern']}`")
++        # Both GitHub and Python-Markdown render the pipe entity outside code spans.
++        pattern = annotations['pattern'].replace('&#124;', '`&#124;`')
++        parts.append(f"Validation regex: `{pattern}`")
+ 
+     if not parts:
+         return ''
+@@ -150,7 +152,9 @@ def process_line(line):
+     """Process a single line, handling table rows specially."""
+     # Check if this is a table row
+     if line.startswith('|') and '|' in line[1:]:
+-        # Split into cells
++        # A regex alternation is part of the pattern, not a column separator.
++        line = re.sub(r'\+kubebuilder:validation:Pattern=`[^`]+`',
++                      lambda match: match[0].replace('|', '&#124;'), line)
+         cells = line.split('|')
+         # Process each cell (skip first and last which are empty due to leading/trailing |)
+         processed_cells = []
+diff --git a/manifests/base/crds/full/argoproj.io_clusterworkflowtemplates.yaml b/manifests/base/crds/full/argoproj.io_clusterworkflowtemplates.yaml
+index a3a979d..012ce89 100644
+--- a/manifests/base/crds/full/argoproj.io_clusterworkflowtemplates.yaml
++++ b/manifests/base/crds/full/argoproj.io_clusterworkflowtemplates.yaml
+@@ -10320,7 +10320,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17077,7 +17077,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26430,7 +26430,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40256,7 +40256,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/base/crds/full/argoproj.io_cronworkflows.yaml b/manifests/base/crds/full/argoproj.io_cronworkflows.yaml
+index aa21e0a..5e697cd 100644
+--- a/manifests/base/crds/full/argoproj.io_cronworkflows.yaml
++++ b/manifests/base/crds/full/argoproj.io_cronworkflows.yaml
+@@ -10473,7 +10473,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -17233,7 +17233,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -26752,7 +26752,7 @@ spec:
+                                   name:
+                                     description: Name is the name of the target
+                                     maxLength: 128
+-                                    pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                    pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                     type: string
+                                   onExit:
+                                     description: |-
+@@ -40853,7 +40853,7 @@ spec:
+                                 name:
+                                   description: Name of the step
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   description: |-
+diff --git a/manifests/base/crds/full/argoproj.io_workflows.yaml b/manifests/base/crds/full/argoproj.io_workflows.yaml
+index 2f8f587..c10bcca 100644
+--- a/manifests/base/crds/full/argoproj.io_workflows.yaml
++++ b/manifests/base/crds/full/argoproj.io_workflows.yaml
+@@ -10333,7 +10333,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17090,7 +17090,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26443,7 +26443,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40269,7 +40269,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/base/crds/full/argoproj.io_workflowtasksets.yaml b/manifests/base/crds/full/argoproj.io_workflowtasksets.yaml
+index f9cd26b..43d24e3 100644
+--- a/manifests/base/crds/full/argoproj.io_workflowtasksets.yaml
++++ b/manifests/base/crds/full/argoproj.io_workflowtasksets.yaml
+@@ -4120,7 +4120,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -10810,7 +10810,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+diff --git a/manifests/base/crds/full/argoproj.io_workflowtemplates.yaml b/manifests/base/crds/full/argoproj.io_workflowtemplates.yaml
+index 32a25fc..a826547 100644
+--- a/manifests/base/crds/full/argoproj.io_workflowtemplates.yaml
++++ b/manifests/base/crds/full/argoproj.io_workflowtemplates.yaml
+@@ -10318,7 +10318,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17075,7 +17075,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26428,7 +26428,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40254,7 +40254,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/base/crds/minimal/argoproj.io_workflowtasksets.yaml b/manifests/base/crds/minimal/argoproj.io_workflowtasksets.yaml
+index f9cd26b..43d24e3 100644
+--- a/manifests/base/crds/minimal/argoproj.io_workflowtasksets.yaml
++++ b/manifests/base/crds/minimal/argoproj.io_workflowtasksets.yaml
+@@ -4120,7 +4120,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -10810,7 +10810,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+diff --git a/manifests/quick-start-minimal.yaml b/manifests/quick-start-minimal.yaml
+index 4a20928..d0f85e1 100644
+--- a/manifests/quick-start-minimal.yaml
++++ b/manifests/quick-start-minimal.yaml
+@@ -10320,7 +10320,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17077,7 +17077,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26430,7 +26430,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40256,7 +40256,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -55676,7 +55676,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -62436,7 +62436,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -71955,7 +71955,7 @@ spec:
+                                   name:
+                                     description: Name is the name of the target
+                                     maxLength: 128
+-                                    pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                    pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                     type: string
+                                   onExit:
+                                     description: |-
+@@ -86056,7 +86056,7 @@ spec:
+                                 name:
+                                   description: Name of the step
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   description: |-
+@@ -104185,7 +104185,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -110942,7 +110942,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -120295,7 +120295,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -134121,7 +134121,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -147938,7 +147938,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -154628,7 +154628,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -167223,7 +167223,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -173980,7 +173980,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -183333,7 +183333,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -197159,7 +197159,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/quick-start-mysql.yaml b/manifests/quick-start-mysql.yaml
+index 9fb194e..e7d2c15 100644
+--- a/manifests/quick-start-mysql.yaml
++++ b/manifests/quick-start-mysql.yaml
+@@ -10320,7 +10320,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17077,7 +17077,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26430,7 +26430,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40256,7 +40256,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -55676,7 +55676,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -62436,7 +62436,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -71955,7 +71955,7 @@ spec:
+                                   name:
+                                     description: Name is the name of the target
+                                     maxLength: 128
+-                                    pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                    pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                     type: string
+                                   onExit:
+                                     description: |-
+@@ -86056,7 +86056,7 @@ spec:
+                                 name:
+                                   description: Name of the step
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   description: |-
+@@ -104185,7 +104185,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -110942,7 +110942,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -120295,7 +120295,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -134121,7 +134121,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -147938,7 +147938,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -154628,7 +154628,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -167223,7 +167223,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -173980,7 +173980,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -183333,7 +183333,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -197159,7 +197159,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/quick-start-postgres.yaml b/manifests/quick-start-postgres.yaml
+index 248652b..f96af41 100644
+--- a/manifests/quick-start-postgres.yaml
++++ b/manifests/quick-start-postgres.yaml
+@@ -10320,7 +10320,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17077,7 +17077,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26430,7 +26430,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40256,7 +40256,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -55676,7 +55676,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -62436,7 +62436,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -71955,7 +71955,7 @@ spec:
+                                   name:
+                                     description: Name is the name of the target
+                                     maxLength: 128
+-                                    pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                    pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                     type: string
+                                   onExit:
+                                     description: |-
+@@ -86056,7 +86056,7 @@ spec:
+                                 name:
+                                   description: Name of the step
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   description: |-
+@@ -104185,7 +104185,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -110942,7 +110942,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -120295,7 +120295,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -134121,7 +134121,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -147938,7 +147938,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -154628,7 +154628,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -167223,7 +167223,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -173980,7 +173980,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -183333,7 +183333,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -197159,7 +197159,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/manifests/quick-start-telemetry.yaml b/manifests/quick-start-telemetry.yaml
+index ed29151..97232c6 100644
+--- a/manifests/quick-start-telemetry.yaml
++++ b/manifests/quick-start-telemetry.yaml
+@@ -10320,7 +10320,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -17077,7 +17077,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -26430,7 +26430,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -40256,7 +40256,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -55676,7 +55676,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -62436,7 +62436,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -71955,7 +71955,7 @@ spec:
+                                   name:
+                                     description: Name is the name of the target
+                                     maxLength: 128
+-                                    pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                    pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                     type: string
+                                   onExit:
+                                     description: |-
+@@ -86056,7 +86056,7 @@ spec:
+                                 name:
+                                   description: Name of the step
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   description: |-
+@@ -104185,7 +104185,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -110942,7 +110942,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -120295,7 +120295,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -134121,7 +134121,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+@@ -147938,7 +147938,7 @@ spec:
+                                 x-kubernetes-preserve-unknown-fields: true
+                               name:
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 type: string
+@@ -154628,7 +154628,7 @@ spec:
+                                   x-kubernetes-preserve-unknown-fields: true
+                                 name:
+                                   maxLength: 128
+-                                  pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                  pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                   type: string
+                                 onExit:
+                                   type: string
+@@ -167223,7 +167223,7 @@ spec:
+                               x-kubernetes-preserve-unknown-fields: true
+                             name:
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               type: string
+@@ -173980,7 +173980,7 @@ spec:
+                             x-kubernetes-preserve-unknown-fields: true
+                           name:
+                             maxLength: 128
+-                            pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                            pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                             type: string
+                           onExit:
+                             type: string
+@@ -183333,7 +183333,7 @@ spec:
+                               name:
+                                 description: Name is the name of the target
+                                 maxLength: 128
+-                                pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                                pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                                 type: string
+                               onExit:
+                                 description: |-
+@@ -197159,7 +197159,7 @@ spec:
+                             name:
+                               description: Name of the step
+                               maxLength: 128
+-                              pattern: ^[a-zA-Z0-9][-a-zA-Z0-9]*$
++                              pattern: ^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$
+                               type: string
+                             onExit:
+                               description: |-
+diff --git a/pkg/apis/workflow/v1alpha1/generated.proto b/pkg/apis/workflow/v1alpha1/generated.proto
+index 54129d4..9a25b81 100644
+--- a/pkg/apis/workflow/v1alpha1/generated.proto
++++ b/pkg/apis/workflow/v1alpha1/generated.proto
+@@ -566,7 +566,7 @@ message CronWorkflowStatus {
+ message DAGTask {
+   // Name is the name of the target
+   // +kubebuilder:validation:MaxLength=128
+-  // +kubebuilder:validation:Pattern=`^[a-zA-Z0-9][-a-zA-Z0-9]*$`
++  // +kubebuilder:validation:Pattern=`^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$`
+   optional string name = 1;
+ 
+   // Name of template to execute
+@@ -2826,7 +2826,7 @@ message WorkflowStatus {
+ message WorkflowStep {
+   // Name of the step
+   // +kubebuilder:validation:MaxLength=128
+-  // +kubebuilder:validation:Pattern=`^[a-zA-Z0-9][-a-zA-Z0-9]*$`
++  // +kubebuilder:validation:Pattern=`^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$`
+   optional string name = 1;
+ 
+   // Template is the name of the template to execute as the step
+diff --git a/pkg/apis/workflow/v1alpha1/step_task_name_crd_test.go b/pkg/apis/workflow/v1alpha1/step_task_name_crd_test.go
+new file mode 100644
+index 0000000..4fd0a15
+--- /dev/null
++++ b/pkg/apis/workflow/v1alpha1/step_task_name_crd_test.go
+@@ -0,0 +1,70 @@
++//go:build !windows
++
++package v1alpha1
++
++import (
++	"path/filepath"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
++	"sigs.k8s.io/yaml"
++
++	"github.com/argoproj/argo-workflows/v4/util/logging"
++)
++
++// The API server validates the full Workflow CRD before the controller substitutes parameters.
++func TestStepAndTaskNameCRDValidation(t *testing.T) {
++	ctx := logging.TestContext(t.Context())
++	crds, err := loadCRDs(ctx, filepath.Join(repoRoot, "manifests", "base", "crds", "full"))
++	require.NoError(t, err)
++	crd := findMatchingCRD(crds, WorkflowSchemaGroupVersionKind)
++	require.NotNil(t, crd)
++
++	for name, tt := range map[string]struct {
++		template string
++		wantErr  string
++	}{
++		"Step":              {template: `{name: main, steps: [[{name: 'run-{{inputs.parameters.region}}', template: worker}]]}`},
++		"DAGTask":           {template: `{name: main, dag: {tasks: [{name: 'deploy-{{inputs.parameters.region}}', template: worker}]}}`},
++		"LeadingParameter":  {template: `{name: main, steps: [[{name: '{{inputs.parameters.region}}-run', template: worker}]]}`},
++		"DAGTaskExpression": {template: `{name: main, dag: {tasks: [{name: 'deploy-{{=inputs.parameters.region}}', template: worker}]}}`},
++		"BlankStepTag": {
++			template: `{name: main, steps: [[{name: 'run-{{  }}', template: worker}]]}`,
++			wantErr:  "steps[0][0].name",
++		},
++		"IncompleteDAGTaskTag": {
++			template: `{name: main, dag: {tasks: [{name: 'deploy-{{inputs.parameters.region}', template: worker}]}}`,
++			wantErr:  "dag.tasks[0].name",
++		},
++		"InvalidStepPrefix": {
++			template: `{name: main, steps: [[{name: 'run_{{inputs.parameters.region}}', template: worker}]]}`,
++			wantErr:  "steps[0][0].name",
++		},
++		"InvalidDAGTaskPrefix": {
++			template: `{name: main, dag: {tasks: [{name: '-{{inputs.parameters.region}}', template: worker}]}}`,
++			wantErr:  "dag.tasks[0].name",
++		},
++		"TemplateName": {
++			template: `{name: 'run-{{inputs.parameters.region}}', suspend: {}}`,
++			wantErr:  "templates[0].name",
++		},
++	} {
++		t.Run(name, func(t *testing.T) {
++			var tmpl map[string]any
++			require.NoError(t, yaml.Unmarshal([]byte(tt.template), &tmpl))
++			wf := &unstructured.Unstructured{Object: map[string]any{
++				"spec": map[string]any{"templates": []any{tmpl}},
++			}}
++			wf.SetGroupVersionKind(WorkflowSchemaGroupVersionKind)
++			wf.SetGenerateName("names-")
++
++			err := validateResourceAgainstCRD(ctx, wf, crd)
++			if tt.wantErr == "" {
++				require.NoError(t, err)
++			} else {
++				require.ErrorContains(t, err, tt.wantErr)
++			}
++		})
++	}
++}
+diff --git a/pkg/apis/workflow/v1alpha1/workflow_types.go b/pkg/apis/workflow/v1alpha1/workflow_types.go
+index 61c9c17..d6f5217 100644
+--- a/pkg/apis/workflow/v1alpha1/workflow_types.go
++++ b/pkg/apis/workflow/v1alpha1/workflow_types.go
+@@ -1791,7 +1791,7 @@ func (out *Outputs) GetArtifacts() Artifacts {
+ type WorkflowStep struct {
+ 	// Name of the step
+ 	// +kubebuilder:validation:MaxLength=128
+-	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9][-a-zA-Z0-9]*$`
++	// +kubebuilder:validation:Pattern=`^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$`
+ 	Name string `json:"name,omitempty" protobuf:"bytes,1,opt,name=name"`
+ 
+ 	// Template is the name of the template to execute as the step
+@@ -3699,7 +3699,7 @@ type DAGTemplate struct {
+ type DAGTask struct {
+ 	// Name is the name of the target
+ 	// +kubebuilder:validation:MaxLength=128
+-	// +kubebuilder:validation:Pattern=`^[a-zA-Z0-9][-a-zA-Z0-9]*$`
++	// +kubebuilder:validation:Pattern=`^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$`
+ 	Name string `json:"name" protobuf:"bytes,1,opt,name=name"`
+ 
+ 	// Name of template to execute
+diff --git a/pkg/plugins/executor/swagger.yml b/pkg/plugins/executor/swagger.yml
+index ed658cb..dcf3612 100644
+--- a/pkg/plugins/executor/swagger.yml
++++ b/pkg/plugins/executor/swagger.yml
+@@ -1382,7 +1382,7 @@ definitions:
+                 description: |-
+                     Name is the name of the target
+                     +kubebuilder:validation:MaxLength=128
+-                    +kubebuilder:validation:Pattern=`^[a-zA-Z0-9][-a-zA-Z0-9]*$`
++                    +kubebuilder:validation:Pattern=`^([a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})([-a-zA-Z0-9]|\{\{\s*[^{}\s][^{}]*\}\})*$`
+                 type: string
+             onExit:
+                 description: |-
